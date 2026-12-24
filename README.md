@@ -20,3 +20,6 @@ Addon de *nameplates* para **WotLK 3.3.5a (TuWoW)** inspirado en **Tidy Plates**
 - Este addon contiene **únicamente** archivos `.toc`, `.lua` y texturas `.tga` (sin `.exe`, `.bat` ni `.dll`).
 - Solo guarda ajustes visuales en `TuWowPlacasDB`.
 - Autor: **kronkex** (licencia **MIT**).
+## Capturas
+![Placa en combate](screenshots/placa-combate.png)
+![Barra de poder](screenshots/barra-poder.png)
