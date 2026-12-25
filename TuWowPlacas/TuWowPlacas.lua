@@ -8,7 +8,7 @@ local DEFAULTS = {
     ancho = 120,
     alto = 8,
     offsetY = 16,
-    vidaModo = "porciento", -- "porciento", "cantidad", "ambos", "nada"
+    vidaModo = "cantidad", -- "porciento", "cantidad", "ambos", "nada"
     tamNombre = 12,
     tamNivel = 12,
     tamTipo = 11,
@@ -25,7 +25,11 @@ local DEFAULTS = {
     anchoPoder = 120,
     minimapAngle = 225,
     mostrarMinimap = true,
+    otrosObjetivos = true,
+    bloquearOtrosObjetivos = false,
+    otrosObjPos = nil,
 }
+local modoPruebaOtros = false
 
 TuWowPlacasDB = TuWowPlacasDB or {}
 
@@ -125,7 +129,16 @@ local COLOR_DEBUFF = {
 }
 
 local function EsObjetivo(placa)
-    return UnitExists("target") and placa.nombre:GetText() == UnitName("target") and placa.original:IsShown()
+    if not UnitExists("target") or not placa.marco or not placa.marco:IsShown() then
+        return false
+    end
+    if placa.nombre:GetText() ~= UnitName("target") then
+        return false
+    end
+    -- En 3.3.5a, placa.marco (el frame raiz de la nameplate) tiene alpha == 1
+    -- SOLO en el objetivo seleccionado cuando existe un target; las demas bajan a ~0.6.
+    local a = placa.marco:GetAlpha()
+    return a and a > 0.99
 end
 
 local function ActualizarCombosYDebuffs(placa)
@@ -148,12 +161,12 @@ local function ActualizarCombosYDebuffs(placa)
         for i = 1, 5 do
             local orb = combos.orbes[i]
             if i <= puntos then
-                orb.relleno:SetVertexColor(0.95, 0.14, 0.10, 1)
-                orb.borde:SetVertexColor(1, 0.82, 0.22, 1)
+                orb.relleno:SetVertexColor(1.0, 0.84, 0.08, 1)
+                orb.borde:SetVertexColor(1.0, 0.92, 0.35, 1)
                 orb.relleno:Show()
                 if orb.brillo then orb.brillo:Show() end
             else
-                orb.borde:SetVertexColor(0.50, 0.42, 0.18, 0.80)
+                orb.borde:SetVertexColor(0.35, 0.28, 0.10, 0.45)
                 orb.relleno:Hide()
                 if orb.brillo then orb.brillo:Hide() end
             end
@@ -617,30 +630,30 @@ local function Crear(marco)
     castBar:Hide()
     barra.cast = castBar
 
-    -- Puntos de combo (estilo orbe 3D)
+    -- Puntos de combo (bolitas doradas estilo referencia)
     local combos = CreateFrame("Frame", nil, barra)
-    combos:SetWidth(5 * 15 - 2)
-    combos:SetHeight(13)
+    combos:SetWidth(5 * 14 - 3)
+    combos:SetHeight(12)
     combos:SetPoint("BOTTOM", barra.nombre, "TOP", 0, 4)
     combos:SetFrameLevel(barra:GetFrameLevel() + 2)
     combos.orbes = {}
     for i = 1, 5 do
         local orb = CreateFrame("Frame", nil, combos)
-        orb:SetWidth(13)
-        orb:SetHeight(13)
-        orb:SetPoint("LEFT", combos, "LEFT", (i - 1) * 15, 0)
+        orb:SetWidth(11)
+        orb:SetHeight(11)
+        orb:SetPoint("LEFT", combos, "LEFT", (i - 1) * 14, 0)
 
         local sombra = orb:CreateTexture(nil, "BACKGROUND")
-        sombra:SetWidth(16)
-        sombra:SetHeight(16)
+        sombra:SetWidth(15)
+        sombra:SetHeight(15)
         sombra:SetPoint("CENTER", orb, "CENTER", 0, 0)
         sombra:SetTexture(MEDIA .. "circulo")
-        sombra:SetVertexColor(0, 0, 0, 0.85)
+        sombra:SetVertexColor(0, 0, 0, 0.90)
 
         local borde = orb:CreateTexture(nil, "BORDER")
         borde:SetAllPoints(orb)
         borde:SetTexture(MEDIA .. "circulo")
-        borde:SetVertexColor(0.55, 0.45, 0.20, 0.9)
+        borde:SetVertexColor(0.55, 0.42, 0.10, 0.85)
         orb.borde = borde
 
         local fondo = orb:CreateTexture(nil, "ARTWORK")
@@ -648,23 +661,23 @@ local function Crear(marco)
         fondo:SetHeight(9)
         fondo:SetPoint("CENTER", orb, "CENTER", 0, 0)
         fondo:SetTexture(MEDIA .. "circulo")
-        fondo:SetVertexColor(0.08, 0.05, 0.04, 0.95)
+        fondo:SetVertexColor(0.18, 0.12, 0.03, 0.65)
 
         local relleno = orb:CreateTexture(nil, "OVERLAY")
         relleno:SetWidth(9)
         relleno:SetHeight(9)
         relleno:SetPoint("CENTER", orb, "CENTER", 0, 0)
         relleno:SetTexture(MEDIA .. "circulo")
-        relleno:SetVertexColor(0.95, 0.14, 0.10, 1)
+        relleno:SetVertexColor(1.0, 0.84, 0.10, 1)
         relleno:Hide()
         orb.relleno = relleno
 
         local brillo = orb:CreateTexture(nil, "OVERLAY")
-        brillo:SetWidth(4)
-        brillo:SetHeight(4)
-        brillo:SetPoint("CENTER", orb, "CENTER", -1.5, 2)
+        brillo:SetWidth(5)
+        brillo:SetHeight(5)
+        brillo:SetPoint("CENTER", orb, "CENTER", -1.5, 1.5)
         brillo:SetTexture(MEDIA .. "circulo")
-        brillo:SetVertexColor(1, 0.85, 0.75, 0.85)
+        brillo:SetVertexColor(1.0, 0.98, 0.72, 0.90)
         brillo:Hide()
         orb.brillo = brillo
 
@@ -777,7 +790,7 @@ end)
 -- ============================================================
 local panel = CreateFrame("Frame", "TuWowPlacasConfig", UIParent)
 panel:SetWidth(360)
-panel:SetHeight(515)
+panel:SetHeight(580)
 panel:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 panel:SetFrameStrata("DIALOG")
 panel:SetMovable(true)
@@ -796,7 +809,7 @@ tinsert(UISpecialFrames, "TuWowPlacasConfig")
 
 local titulo = panel:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
 titulo:SetPoint("TOP", panel, "TOP", 0, -14)
-titulo:SetText("|cffffd100TuWoW Placas|r v0.22")
+titulo:SetText("|cffffd100TuWoW Placas|r v0.23")
 
 local btnCerrar = CreateFrame("Button", nil, panel, "UIPanelCloseButton")
 btnCerrar:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -4, -4)
@@ -924,11 +937,27 @@ local cCombos  = CrearCheck("Puntos de combo", 22, -464, "mostrarCombos")
 local cAlertas = CrearCheck("Calaveras alerta", 180, -464, "mostrarAlertas")
 local cCast    = CrearCheck("Barra de casteo", 22, -486, "mostrarCast")
 local cPoder   = CrearCheck("Barra mana/energia", 180, -486, "mostrarPoder")
+local cOtros   = CrearCheck("Ventana Otros Objetivos", 22, -508, "otrosObjetivos")
+local cLockOt  = CrearCheck("Bloquear ventana", 180, -508, "bloquearOtrosObjetivos")
+
+local btnMoverOtros = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
+btnMoverOtros:SetWidth(145)
+btnMoverOtros:SetHeight(24)
+btnMoverOtros:SetPoint("BOTTOMLEFT", panel, "BOTTOMLEFT", 20, 14)
+btnMoverOtros:SetText("Probar / Mover Otros")
+btnMoverOtros:SetScript("OnClick", function(self)
+    modoPruebaOtros = not modoPruebaOtros
+    if modoPruebaOtros then
+        self:SetText("Ocultar prueba")
+    else
+        self:SetText("Probar / Mover Otros")
+    end
+end)
 
 local btnReset = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
 btnReset:SetWidth(120)
 btnReset:SetHeight(24)
-btnReset:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -18, 16)
+btnReset:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -18, 14)
 btnReset:SetText("Restaurar base")
 btnReset:SetScript("OnClick", function()
     for k, v in pairs(DEFAULTS) do
@@ -950,6 +979,10 @@ btnReset:SetScript("OnClick", function()
     cAlertas:SetChecked(DB.mostrarAlertas)
     cCast:SetChecked(DB.mostrarCast)
     cPoder:SetChecked(DB.mostrarPoder)
+    cOtros:SetChecked(DB.otrosObjetivos)
+    cLockOt:SetChecked(DB.bloquearOtrosObjetivos)
+    DB.otrosObjPos = nil
+    if TWP_RestaurarPosOtros then TWP_RestaurarPosOtros() end
     ActualizarBotonesModo()
     AplicarATodas()
 end)
@@ -1089,5 +1122,217 @@ loader:SetScript("OnEvent", function(_, _, name)
             miniBtn:Show()
         end
         AplicarATodas()
+    end
+end)
+
+
+-- ============================================================
+-- VENTANA FLOTANTE "OTROS OBJETIVOS" (auto-oculta y movible)
+-- ============================================================
+local otrosAuras = {} -- [guid .. "|" .. spellName] = { guid, name, icon, expires }
+local otrosFrame = CreateFrame("Frame", "TuWowPlacasOtrosObjetivos", UIParent)
+otrosFrame:SetWidth(210)
+otrosFrame:SetHeight(64)
+otrosFrame:SetFrameStrata("MEDIUM")
+otrosFrame:SetMovable(true)
+otrosFrame:EnableMouse(true)
+otrosFrame:RegisterForDrag("LeftButton")
+otrosFrame:SetBackdrop({
+    bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = true, tileSize = 16, edgeSize = 12,
+    insets = { left = 3, right = 3, top = 3, bottom = 3 }
+})
+otrosFrame:SetBackdropColor(0.05, 0.05, 0.08, 0.85)
+otrosFrame:Hide()
+
+local otrosTitulo = otrosFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+otrosTitulo:SetPoint("TOPLEFT", otrosFrame, "TOPLEFT", 8, -6)
+otrosTitulo:SetText("|cffffd100Otros Objetivos|r")
+
+local function TWP_RestaurarPosOtros()
+    otrosFrame:ClearAllPoints()
+    if DB.otrosObjPos then
+        otrosFrame:SetPoint(
+            DB.otrosObjPos.point or "LEFT",
+            UIParent,
+            DB.otrosObjPos.relPoint or "LEFT",
+            DB.otrosObjPos.x or 40,
+            DB.otrosObjPos.y or 0
+        )
+    else
+        otrosFrame:SetPoint("LEFT", UIParent, "LEFT", 40, 0)
+    end
+end
+TWP_RestaurarPosOtros()
+
+otrosFrame:SetScript("OnDragStart", function(self)
+    if not DB.bloquearOtrosObjetivos then
+        self:StartMoving()
+    end
+end)
+otrosFrame:SetScript("OnDragStop", function(self)
+    self:StopMovingOrSizing()
+    local point, _, relPoint, x, y = self:GetPoint()
+    DB.otrosObjPos = { point = point, relPoint = relPoint, x = x, y = y }
+end)
+
+local otrosSlots = {}
+for i = 1, 6 do
+    local s = CreateFrame("Frame", nil, otrosFrame)
+    s:SetWidth(28)
+    s:SetHeight(28)
+    s:SetPoint("TOPLEFT", otrosFrame, "TOPLEFT", 8 + (i - 1) * 33, -22)
+
+    local tex = s:CreateTexture(nil, "ARTWORK")
+    tex:SetAllPoints(s)
+    tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    s.tex = tex
+
+    local cd = s:CreateFontString(nil, "OVERLAY")
+    cd:SetFont(STANDARD_TEXT_FONT, 10, "THICKOUTLINE")
+    cd:SetPoint("BOTTOM", s, "BOTTOM", 0, 1)
+    cd:SetTextColor(1, 0.85, 0.2)
+    s.cd = cd
+
+    s:Hide()
+    otrosSlots[i] = s
+end
+
+local function CapturarDebuffsTarget()
+    if not UnitExists("target") then return end
+    local tGUID = UnitGUID("target")
+    if not tGUID then return end
+    local ahora = GetTime()
+    for i = 1, 40 do
+        local name, _, icon, _, _, duration, expira, caster = UnitDebuff("target", i)
+        if not name then break end
+        if (caster == "player" or caster == "pet") and expira and expira > ahora then
+            local key = tGUID .. "|" .. tostring(name)
+            otrosAuras[key] = {
+                guid = tGUID,
+                name = name,
+                icon = icon or "Interface\\Icons\\INV_Misc_QuestionMark",
+                expires = expira,
+            }
+        end
+    end
+end
+
+local combatFrame = CreateFrame("Frame")
+combatFrame:RegisterEvent("COMBAT_LOG_EVENT_UNFILTERED")
+combatFrame:RegisterEvent("PLAYER_TARGET_CHANGED")
+combatFrame:RegisterEvent("UNIT_AURA")
+combatFrame:SetScript("OnEvent", function(_, event, ...)
+    if event == "UNIT_AURA" then
+        local unit = ...
+        if unit == "target" then
+            CapturarDebuffsTarget()
+        end
+        return
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        CapturarDebuffsTarget()
+        return
+    end
+
+    local _, subEvent, sourceGUID, _, _, destGUID, _, _, spellId, spellName, _, auraType = ...
+    if subEvent == "UNIT_DIED" and destGUID then
+        for k, v in pairs(otrosAuras) do
+            if v.guid == destGUID then
+                otrosAuras[k] = nil
+            end
+        end
+        return
+    end
+
+    if sourceGUID ~= UnitGUID("player") and sourceGUID ~= UnitGUID("pet") then return end
+    if not destGUID or destGUID == UnitGUID("player") then return end
+    if auraType and auraType ~= "DEBUFF" then return end
+
+    local key = destGUID .. "|" .. tostring(spellName)
+    if subEvent == "SPELL_AURA_APPLIED" or subEvent == "SPELL_AURA_REFRESH" or subEvent == "SPELL_AURA_APPLIED_DOSE" then
+        local _, _, icon = GetSpellInfo(spellId)
+        local dur = 12
+        if UnitGUID("target") == destGUID then
+            for i = 1, 40 do
+                local name, _, _, _, _, _, expira, caster = UnitDebuff("target", i)
+                if not name then break end
+                if name == spellName and (caster == "player" or caster == "pet") and expira and expira > GetTime() then
+                    dur = math.max(0.5, expira - GetTime())
+                    break
+                end
+            end
+        end
+        otrosAuras[key] = {
+            guid = destGUID,
+            name = spellName,
+            icon = icon or "Interface\\Icons\\INV_Misc_QuestionMark",
+            expires = GetTime() + dur,
+        }
+    elseif subEvent == "SPELL_AURA_REMOVED" then
+        otrosAuras[key] = nil
+    end
+end)
+
+local otrosTimer = 0
+local otrosUpdater = CreateFrame("Frame")
+otrosUpdater:SetScript("OnUpdate", function(_, elapsed)
+    otrosTimer = otrosTimer + elapsed
+    if otrosTimer < 0.1 then return end
+    otrosTimer = 0
+
+    if not DB.otrosObjetivos and not modoPruebaOtros then
+        otrosFrame:Hide()
+        return
+    end
+
+    if modoPruebaOtros then
+        otrosFrame:SetWidth(140)
+        otrosFrame:Show()
+        for i = 1, #otrosSlots do
+            local slot = otrosSlots[i]
+            if i <= 2 then
+                slot.tex:SetTexture(i == 1 and "Interface\\Icons\\Ability_Rogue_KidneyShot" or "Interface\\Icons\\Ability_Poisons")
+                slot.cd:SetText(i == 1 and "4.2" or "11.5")
+                slot:Show()
+            else
+                slot:Hide()
+            end
+        end
+        return
+    end
+
+    local ahora = GetTime()
+    local targetGUID = UnitGUID("target")
+    local lista = {}
+    for key, entry in pairs(otrosAuras) do
+        if entry.expires <= ahora then
+            otrosAuras[key] = nil
+        elseif not targetGUID or entry.guid ~= targetGUID then
+            table.insert(lista, entry)
+        end
+    end
+
+    if #lista == 0 then
+        otrosFrame:Hide()
+        return
+    end
+
+    table.sort(lista, function(a, b) return a.expires < b.expires end)
+    local mostrados = math.min(#lista, #otrosSlots)
+    otrosFrame:SetWidth(math.max(120, mostrados * 33 + 18))
+    otrosFrame:Show()
+
+    for i = 1, #otrosSlots do
+        local slot = otrosSlots[i]
+        if i <= mostrados then
+            local e = lista[i]
+            local rest = e.expires - ahora
+            slot.tex:SetTexture(e.icon)
+            slot.cd:SetText(FormatearTiempo(rest))
+            slot:Show()
+        else
+            slot:Hide()
+        end
     end
 end)

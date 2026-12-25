@@ -1,6 +1,6 @@
 ## Interface: 30300
 ## Title: TuWoW Placas
 ## Notes: Placas de nombre propias de TuWoW (Tidy Plates + PlateBuffs)
-## Version: 0.22
+## Version: 0.23
 ## SavedVariables: TuWowPlacasDB
 TuWowPlacas.lua
